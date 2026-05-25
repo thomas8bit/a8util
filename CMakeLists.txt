@@ -16,4 +16,9 @@ file(GLOB a8util-gimpraw2mic_src
 add_executable( a8util-gimpraw2mic ${a8util-gimpraw2mic_src} )
 
 
+file(GLOB a8util-sqrt_src
+     "a8util-sqrt.c"
+)
+
+add_executable( a8util-sqrt ${a8util-sqrt_src} )
 
