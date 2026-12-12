@@ -29,13 +29,16 @@ void add_vertex(char *Buffer) {
 void add_normal(char *Buffer) {
     sscanf(Buffer, "%lf %lf %lf", &normal[normal_num].x, &normal[normal_num].y,
            &normal[normal_num].z);
+    normal[normal_num].x *=4;
+    normal[normal_num].y *=4;
+    normal[normal_num].x *=4;
     normal_num++;
 }
 
 void get_vtts_coord(coord_t *Array, int Index, int *PosX, int *PosY, int *PosZ) {
-    *PosX = ((int)((double)256 * Array[Index].x)) & 0xffff;
-    *PosY = ((int)((double)256 * Array[Index].y)) & 0xffff;
-    *PosZ = ((int)((double)256 * Array[Index].z)) & 0xffff;
+    *PosX = ((((int)((double)256 * Array[Index].x))) >> 4) & 0xff;
+    *PosY = ((((int)((double)256 * Array[Index].y))) >> 4) & 0xff;
+    *PosZ = ((((int)((double)256 * Array[Index].z))) >> 4) & 0xff;
 }
 
 void add_surface(char *Buffer) {
@@ -48,7 +51,7 @@ void add_surface(char *Buffer) {
 
     x = 0;
     y = 0;
-    add = 7;
+    add = 4;
     draw = 0;
     len = strlen(Buffer);
     do {
@@ -56,16 +59,16 @@ void add_surface(char *Buffer) {
         if (n == 2) {
             vidx--;
             nidx--;
-            add += 7;
+            add += 4;
             get_vtts_coord(vertex, vidx, &posx, &posy, &posz);
             y += sprintf(&stxt[y], "        .byte $%2.2X\n", draw);
-            y += sprintf(&stxt[y], "        .word $%4.4X, $%4.4X, $%4.4X ; vtx %d\n",
+            y += sprintf(&stxt[y], "        .byte $%2.2X, $%2.2X, $%2.2X ; vtx %d\n",
                          posx, posy, posz, vidx + 1);
             if (draw == 0) {
                 draw = 1;
-                sprintf(first, "        .byte $01\n        .word $%4.4X, $%4.4X, $%4.4X ; vtx %d\n",
+                sprintf(first, "        .byte $01\n        .byte $%2.2X, $%2.2X, $%2.2X ; vtx %d\n",
                         posx, posy, posz, vidx + 1);
-                add += 7;
+                add += 4;
             }
             x++;
             while ((x < len) && (Buffer[x] != ' ')) {
@@ -77,7 +80,7 @@ void add_surface(char *Buffer) {
     get_vtts_coord(normal, nidx, &posx, &posy, &posz);
     add |= 0x80;
     printf("        .byte $%2.2X\n", add);
-    printf("        .word $%4.4X, $%4.4X, $%4.4X\n", posx, posy, posz);
+    printf("        .byte $%2.2X, $%2.2X, $%2.2X\n", posx, posy, posz);
     printf("%s", stxt);
     printf("%s", first);
 }
@@ -146,7 +149,7 @@ int main(int argc, char **argv) {
         }
     }
     printf("        .byte $80\n");
-    printf("        .word $0000, $0000, $0000\n\n");
+    printf("        .byte $00, $00, $00\n\n");
     return 0;
 }
 
