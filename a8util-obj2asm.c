@@ -29,9 +29,9 @@ void add_vertex(char *Buffer) {
 void add_normal(char *Buffer) {
     sscanf(Buffer, "%lf %lf %lf", &normal[normal_num].x, &normal[normal_num].y,
            &normal[normal_num].z);
-    normal[normal_num].x *=4;
-    normal[normal_num].y *=4;
-    normal[normal_num].x *=4;
+    normal[normal_num].x *=2;
+    normal[normal_num].y *=2;
+    normal[normal_num].x *=2;
     normal_num++;
 }
 
