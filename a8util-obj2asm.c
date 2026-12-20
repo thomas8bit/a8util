@@ -31,7 +31,7 @@ void add_normal(char *Buffer) {
            &normal[normal_num].z);
     normal[normal_num].x *=2;
     normal[normal_num].y *=2;
-    normal[normal_num].x *=2;
+    normal[normal_num].z *=2;
     normal_num++;
 }
 
