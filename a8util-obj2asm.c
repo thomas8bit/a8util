@@ -80,7 +80,42 @@ static const char *object_name = "object";
 static int laser_override = 0;
 static Coord laser_position;
 
-static Point convert_coord(Coord c);
+
+/* -------------------------------------------------------
+   Original Atari coordinate conversion
+   ------------------------------------------------------- */
+
+static Point convert_coord(Coord c)
+{
+    Point p;
+
+    p.x = (unsigned char)(
+        (((int)(256.0 * c.x)) >> 4) & 0xff);
+
+    p.y = (unsigned char)(
+        (((int)(256.0 * c.y)) >> 4) & 0xff);
+
+    p.z = (unsigned char)(
+        (((int)(256.0 * c.z)) >> 4) & 0xff);
+
+    return p;
+}
+
+static int same_point(Point a, Point b)
+{
+    return a.x == b.x &&
+           a.y == b.y &&
+           a.z == b.z;
+}
+
+static int point_compare(Point a, Point b)
+{
+    if (a.x != b.x) return a.x < b.x ? -1 : 1;
+    if (a.y != b.y) return a.y < b.y ? -1 : 1;
+    if (a.z != b.z) return a.z < b.z ? -1 : 1;
+
+    return 0;
+}
 
 
 /* -------------------------------------------------------
@@ -243,41 +278,6 @@ static void add_coord(Coord **array, size_t *count,
     (*count)++;
 }
 
-/* -------------------------------------------------------
-   Original Atari coordinate conversion
-   ------------------------------------------------------- */
-
-static Point convert_coord(Coord c)
-{
-    Point p;
-
-    p.x = (unsigned char)(
-        (((int)(256.0 * c.x)) >> 4) & 0xff);
-
-    p.y = (unsigned char)(
-        (((int)(256.0 * c.y)) >> 4) & 0xff);
-
-    p.z = (unsigned char)(
-        (((int)(256.0 * c.z)) >> 4) & 0xff);
-
-    return p;
-}
-
-static int same_point(Point a, Point b)
-{
-    return a.x == b.x &&
-           a.y == b.y &&
-           a.z == b.z;
-}
-
-static int point_compare(Point a, Point b)
-{
-    if (a.x != b.x) return a.x < b.x ? -1 : 1;
-    if (a.y != b.y) return a.y < b.y ? -1 : 1;
-    if (a.z != b.z) return a.z < b.z ? -1 : 1;
-
-    return 0;
-}
 
 /* -------------------------------------------------------
    Edge handling
@@ -352,8 +352,8 @@ static void classify_face(
 
     selected[FRONT]  = normal.z < 0;
     selected[BACK]   = normal.z > 0;
-    selected[TOP]    = normal.y > 0;
-    selected[BOTTOM] = normal.y < 0;
+    selected[TOP]    = normal.y < 0;
+    selected[BOTTOM] = normal.y > 0;
     selected[LEFT]   = normal.x < 0;
     selected[RIGHT]  = normal.x > 0;
     
