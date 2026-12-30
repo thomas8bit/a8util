@@ -232,7 +232,7 @@ static void print_object_table(void)
     else
         laser = convert_coord(calculate_laser_position());
 
-    printf("\n%s:\n", object_name);
+    printf("\n%s\n", object_name);
 
     printf("        .word %s_front\n", object_name);
     printf("        .word %s_back\n", object_name);
@@ -246,6 +246,8 @@ static void print_object_table(void)
     printf("        .byte $%2.2X, $%2.2X, $%2.2X"
            " ; laser position\n",
            laser.x, laser.y, laser.z);
+    printf("        .byte $80\n");
+    printf("        .byte $00, $00, $00\n");
 }
 
 
@@ -586,7 +588,7 @@ static void print_view(int view)
     EdgeList *list = &views[view];
     size_t i;
 
-    printf("\n%s_%s:\n", object_name, view_names[view]);
+    printf("\n%s_%s\n", object_name, view_names[view]);
 
     /*
        Reset all edge states.
