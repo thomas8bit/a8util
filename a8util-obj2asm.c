@@ -17,18 +17,21 @@ typedef struct {
 } point_t;
 
 typedef struct {
-    int v[3];
+    int *v;
+    size_t vertex_count;
     int normal;
-} triangle_t;
+} surface_t;
 
-static coord_t *vertex = NULL;
-static coord_t *normal = NULL;
-static triangle_t *triangles = NULL;
+static coord_t   *vertex = NULL;
+static coord_t   *normal = NULL;
+static surface_t *surfaces = NULL;
 
 static size_t vertex_num = 0;
 static size_t normal_num = 0;
-static size_t triangle_num = 0;
-static size_t triangle_capacity = 0;
+
+static size_t surface_num = 0;
+static size_t surface_capacity = 0;
+
 
 static const char *object_name = "object";
 
@@ -279,23 +282,37 @@ static int parse_face_element(
    Add triangle
    -------------------------------------------------- */
 
-static void add_triangle(int a, int b, int c, int n)
+static void add_surface(
+    const int *indices,
+    size_t count,
+    int normal_index)
 {
-    if (triangle_num == triangle_capacity) {
-        triangle_capacity =
-            triangle_capacity ? triangle_capacity * 2 : 32;
+    surface_t *s;
 
-        triangles = checked_realloc(
-            triangles,
-            triangle_capacity * sizeof(triangle_t));
+    if (surface_num == surface_capacity) {
+        surface_capacity =
+            surface_capacity ? surface_capacity * 2 : 32;
+
+        surfaces = checked_realloc(
+            surfaces,
+            surface_capacity * sizeof(surface_t));
     }
 
-    triangles[triangle_num].v[0] = a;
-    triangles[triangle_num].v[1] = b;
-    triangles[triangle_num].v[2] = c;
-    triangles[triangle_num].normal = n;
+    s = &surfaces[surface_num];
 
-    triangle_num++;
+    s->v = malloc(count * sizeof(int));
+
+    if (!s->v) {
+        fprintf(stderr, "Out of memory.\n");
+        exit(1);
+    }
+
+    memcpy(s->v, indices, count * sizeof(int));
+
+    s->vertex_count = count;
+    s->normal = normal_index;
+
+    surface_num++;
 }
 
 /* --------------------------------------------------
@@ -312,7 +329,6 @@ static void process_face(char *line)
 
     size_t count = 0;
     size_t capacity = 0;
-    size_t i;
 
     char *token = strtok(line, " \t\r\n");
 
@@ -325,6 +341,7 @@ static void process_face(char *line)
         if (!parse_face_element(token, &vi, &ni)) {
             fprintf(stderr,
                 "Invalid face element: %s\n", token);
+
             free(indices);
             return;
         }
@@ -355,19 +372,12 @@ static void process_face(char *line)
         fprintf(stderr,
             "Warning: face skipped "
             "(missing normal or vertices).\n");
+
         free(indices);
         return;
     }
 
-    /* Triangle fan */
-
-    for (i = 1; i + 1 < count; i++) {
-        add_triangle(
-            indices[0],
-            indices[i],
-            indices[i + 1],
-            normal_index);
-    }
+    add_surface(indices, count, normal_index);
 
     free(indices);
 }
@@ -483,62 +493,65 @@ static void print_normals(void)
 
 static void print_surfaces(int laser_index)
 {
-    size_t i;
+    size_t i, j;
 
-    printf("\n%s_obj_surface:\n", object_name);
+    printf("\n%s_surface\n", object_name);
 
-    for (i = 0; i < triangle_num; i++) {
-        triangle_t *t = &triangles[i];
+    for (i = 0; i < surface_num; i++) {
+        surface_t *s = &surfaces[i];
 
-        unsigned int n =
-            (unsigned int)t->normal * 3;
+        size_t record_length =
+            2 + 2 * (s->vertex_count + 1);
 
-        unsigned int v0 =
-            (unsigned int)t->v[0] * 3;
+        unsigned int normal_offset =
+            (unsigned int)s->normal * 3;
 
-        unsigned int v1 =
-            (unsigned int)t->v[1] * 3;
+        /*
+         * The command byte is $80 + record_length.
+         * The length must fit into the lower 7 bits.
+         */
 
-        unsigned int v2 =
-            (unsigned int)t->v[2] * 3;
+        if (record_length > 0x7F) {
+            fprintf(stderr,
+                "Error: surface %lu is too large.\n",
+                (unsigned long)(i + 1));
+            exit(1);
+        }
 
-        /* Header: 10-byte surface record */
+        /* Visibility and skip command */
 
-        print_byte(0x8A);
-        printf("        ; surface %lu\n",
-               (unsigned long)(i + 1));
+        print_byte(0x80 + (unsigned int)record_length);
 
         /* Normal reference */
 
-        print_byte(n);
+        print_byte(normal_offset);
 
         /* Move to first vertex */
 
         print_byte(0x00);
-        print_byte(v0);
+        print_byte((unsigned int)s->v[0] * 3);
 
         /* Draw remaining vertices */
 
-        print_byte(0x01);
-        print_byte(v1);
+        for (j = 1; j < s->vertex_count; j++) {
+            print_byte(0x01);
+            print_byte((unsigned int)s->v[j] * 3);
+        }
+
+        /* Close surface */
 
         print_byte(0x01);
-        print_byte(v2);
-
-        /* Close triangle */
-
-        print_byte(0x01);
-        print_byte(v0);
+        print_byte((unsigned int)s->v[0] * 3);
     }
 
-    /* Laser position: after all surfaces */
+    /* Laser position */
 
     printf("        ; laser position\n");
 
     print_byte(0x00);
     print_byte((unsigned int)laser_index * 3);
 
-    /* End marker and mandatory following byte */
+    /* End marker and required padding */
 
     print_byte(0x80);
     print_byte(0x00);
@@ -681,14 +694,18 @@ int main(int argc, char **argv)
 
     free(vertex);
     free(normal);
-    free(triangles);
+    for (size_t i = 0; i < surface_num; i++)
+        free(surfaces[i].v);
+    free(surfaces);
 
     return 0;
 
 error:
     free(vertex);
     free(normal);
-    free(triangles);
+    for (size_t i = 0; i < surface_num; i++)
+        free(surfaces[i].v);
+    free(surfaces);
 
     return 1;
 }
