@@ -418,19 +418,23 @@ static void print_byte(unsigned int value)
     printf("        .byte $%2.2X\n", value & 0xff);
 }
 
+
+static void print_byte_comment(unsigned int value, const char *comment)
+{
+    printf("        .byte $%2.2X ; %s\n",
+           value & 0xff, comment);
+}
+
 /* --------------------------------------------------
    Output: obj
    -------------------------------------------------- */
 
 static void print_object(void)
 {
-    printf("\n%s_obj:\n", object_name);
+    printf("\n%s\n", object_name);
 
-    print_byte((unsigned int)vertex_num);
-    printf("        ; vertex count\n");
-
-    print_byte((unsigned int)normal_num);
-    printf("        ; normal count\n");
+    print_byte_comment((unsigned int)vertex_num, "vertex count");
+    print_byte_comment((unsigned int)normal_num, "normal count");
 }
 
 /* --------------------------------------------------
@@ -441,13 +445,12 @@ static void print_vertices(void)
 {
     size_t i;
 
-    printf("\n%s_object_vtx:\n", object_name);
+    printf("\n%s_vtx\n", object_name);
 
     for (i = 0; i < vertex_num; i++) {
         point_t p = convert_coord(vertex[i]);
 
-        printf("        .byte $%2.2X, $%2.2X, $%2.2X"
-               " ; vtx %lu\n",
+        printf("        .byte $%2.2X, $%2.2X, $%2.2X ; vtx %lu\n",
                p.x, p.y, p.z,
                (unsigned long)(i + 1));
     }
@@ -461,13 +464,12 @@ static void print_normals(void)
 {
     size_t i;
 
-    printf("\n%s_obj_norm:\n", object_name);
+    printf("\n%s_norm\n", object_name);
 
     for (i = 0; i < normal_num; i++) {
         point_t p = convert_normal(normal[i]);
 
-        printf("        .byte $%2.2X, $%2.2X, $%2.2X"
-               " ; normal %lu\n",
+        printf("        .byte $%2.2X, $%2.2X, $%2.2X ; normal %lu\n",
                p.x, p.y, p.z,
                (unsigned long)(i + 1));
     }
@@ -494,6 +496,7 @@ static void print_normals(void)
 static void print_surfaces(int laser_index)
 {
     size_t i, j;
+    char comment[32];
 
     printf("\n%s_surface\n", object_name);
 
@@ -504,12 +507,7 @@ static void print_surfaces(int laser_index)
             2 + 2 * (s->vertex_count + 1);
 
         unsigned int normal_offset =
-            (unsigned int)s->normal * 3;
-
-        /*
-         * The command byte is $80 + record_length.
-         * The length must fit into the lower 7 bits.
-         */
+            (unsigned int)s->normal * 6;
 
         if (record_length > 0x7F) {
             fprintf(stderr,
@@ -518,40 +516,65 @@ static void print_surfaces(int laser_index)
             exit(1);
         }
 
-        /* Visibility and skip command */
+        /* Surface heading */
+
+        printf("\n        ; surface %lu\n",
+               (unsigned long)(i + 1));
+
+        /* Visibility command */
 
         print_byte(0x80 + (unsigned int)record_length);
 
         /* Normal reference */
 
-        print_byte(normal_offset);
+        snprintf(comment, sizeof(comment),
+                 "normal %d", s->normal + 1);
+
+        print_byte_comment(normal_offset, comment);
 
         /* Move to first vertex */
 
         print_byte(0x00);
-        print_byte((unsigned int)s->v[0] * 3);
+
+        snprintf(comment, sizeof(comment),
+                 "vtx %d", s->v[0] + 1);
+
+        print_byte_comment(
+            (unsigned int)s->v[0] * 6, comment);
 
         /* Draw remaining vertices */
 
         for (j = 1; j < s->vertex_count; j++) {
             print_byte(0x01);
-            print_byte((unsigned int)s->v[j] * 3);
+
+            snprintf(comment, sizeof(comment),
+                     "vtx %d", s->v[j] + 1);
+
+            print_byte_comment(
+                (unsigned int)s->v[j] * 6, comment);
         }
 
         /* Close surface */
 
         print_byte(0x01);
-        print_byte((unsigned int)s->v[0] * 3);
+
+        snprintf(comment, sizeof(comment),
+                 "vtx %d", s->v[0] + 1);
+
+        print_byte_comment(
+            (unsigned int)s->v[0] * 6, comment);
     }
 
     /* Laser position */
 
-    printf("        ; laser position\n");
+    printf("\n        ; laser position\n");
 
     print_byte(0x00);
-    print_byte((unsigned int)laser_index * 3);
+    print_byte_comment(
+        (unsigned int)laser_index * 6,
+        "laser vertex");
 
-    /* End marker and required padding */
+    /* End marker */
 
     print_byte(0x80);
     print_byte(0x00);
