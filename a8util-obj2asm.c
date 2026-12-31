@@ -433,6 +433,9 @@ static void print_object(void)
 {
     printf("\n%s\n", object_name);
 
+    printf("        .word %s_vtx\n", object_name);
+    printf("        .word %s_norm\n", object_name);
+    printf("        .word %s_surface\n", object_name);
     print_byte_comment((unsigned int)vertex_num, "vertex count");
     print_byte_comment((unsigned int)normal_num, "normal count");
 }
@@ -540,7 +543,7 @@ static void print_surfaces(int laser_index)
                  "vtx %d", s->v[0] + 1);
 
         print_byte_comment(
-            (unsigned int)s->v[0] * 6, comment);
+            (unsigned int)s->v[0] * 2, comment);
 
         /* Draw remaining vertices */
 
@@ -551,7 +554,7 @@ static void print_surfaces(int laser_index)
                      "vtx %d", s->v[j] + 1);
 
             print_byte_comment(
-                (unsigned int)s->v[j] * 6, comment);
+                (unsigned int)s->v[j] * 2, comment);
         }
 
         /* Close surface */
@@ -562,7 +565,7 @@ static void print_surfaces(int laser_index)
                  "vtx %d", s->v[0] + 1);
 
         print_byte_comment(
-            (unsigned int)s->v[0] * 6, comment);
+            (unsigned int)s->v[0] * 2, comment);
     }
 
     /* Laser position */
@@ -571,7 +574,7 @@ static void print_surfaces(int laser_index)
 
     print_byte(0x00);
     print_byte_comment(
-        (unsigned int)laser_index * 6,
+        (unsigned int)laser_index * 2,
         "laser vertex");
 
     /* End marker */
