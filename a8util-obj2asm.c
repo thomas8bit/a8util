@@ -507,7 +507,7 @@ static void print_surfaces(int laser_index)
             2 + 2 * (s->vertex_count + 1);
 
         unsigned int normal_offset =
-            (unsigned int)s->normal * 6;
+            (unsigned int)s->normal * 1;
 
         if (record_length > 0x7F) {
             fprintf(stderr,
